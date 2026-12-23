@@ -34,7 +34,7 @@ public:
         QString ownerId;
         QString fileId;
         QString etag;
-        int size = 0;
+        qint64 size = 0;
         bool isCollection = false;
     };
 

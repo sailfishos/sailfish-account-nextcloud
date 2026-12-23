@@ -13,6 +13,9 @@
 #include <QNetworkReply>
 #include <QNetworkAccessManager>
 #include <QUrlQuery>
+#include <QDateTime>
+
+class QIODevice;
 
 class NetworkRequestGenerator
 {
@@ -32,6 +35,8 @@ public:
     QNetworkReply *dirListing(const QString &remoteDirPath);
     QNetworkReply *dirCreation(const QString &remoteDirPath);
     QNetworkReply *upload(const QString &dataContentType, const QByteArray &data, const QString &remoteDirPath);
+    QNetworkReply *uploadFile(const QString &dataContentType, QIODevice *device, qint64 size,
+                              const QString &remoteFilePath, const QDateTime &lastModified = QDateTime());
     QNetworkReply *download(const QString &remoteFilePath);
 
     static bool debugEnabled;

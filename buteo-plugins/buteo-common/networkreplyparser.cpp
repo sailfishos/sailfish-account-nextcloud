@@ -479,7 +479,7 @@ QList<NetworkReplyParser::Resource> XmlReplyParser::parsePropFindResponse(const 
                 } else if (key == QStringLiteral("getetag")) {
                     resource.etag = it.value().toMap().value(XmlElementTextKey).toString();
                 } else if (key == QStringLiteral("size")) {
-                    resource.size = it.value().toMap().value(XmlElementTextKey).toInt();
+                    resource.size = it.value().toMap().value(XmlElementTextKey).toLongLong();
                 } else if (key == QStringLiteral("resourcetype")) {
                     const QStringList resourceTypeKeys = it.value().toMap().keys();
                     resource.isCollection = resourceTypeKeys.contains(QStringLiteral("collection"), Qt::CaseInsensitive);
