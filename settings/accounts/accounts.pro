@@ -8,6 +8,7 @@ TEMPLATE=aux
 OTHER_FILES += \
     $$PWD/providers/nextcloud.provider \
     $$PWD/services/nextcloud-backup.service \
+    $$PWD/services/nextcloud-cameraupload.service \
     $$PWD/services/nextcloud-caldav.service \
     $$PWD/services/nextcloud-carddav.service \
     $$PWD/services/nextcloud-images.service \
@@ -22,6 +23,7 @@ provider.path = /usr/share/accounts/providers/
 
 services.files += \
     $$PWD/services/nextcloud-backup.service \
+    $$PWD/services/nextcloud-cameraupload.service \
     $$PWD/services/nextcloud-caldav.service \
     $$PWD/services/nextcloud-carddav.service \
     $$PWD/services/nextcloud-images.service \

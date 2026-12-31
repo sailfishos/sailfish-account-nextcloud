@@ -12,6 +12,7 @@ import com.jolla.settings.accounts 1.0
 OnlineSyncAccountSettingsAgent {
     services: [
         accountManager.service("nextcloud-backup"),
+        accountManager.service("nextcloud-cameraupload"),
         accountManager.service("nextcloud-carddav"),
         accountManager.service("nextcloud-caldav"),
         accountManager.service("nextcloud-images"),
@@ -20,6 +21,7 @@ OnlineSyncAccountSettingsAgent {
     ]
 
     sharedScheduleServices: [
+        accountManager.service("nextcloud-cameraupload"),
         accountManager.service("nextcloud-carddav"),
         accountManager.service("nextcloud-caldav"),
         accountManager.service("nextcloud-images"),
