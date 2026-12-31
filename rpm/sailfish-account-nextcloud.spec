@@ -28,11 +28,19 @@ BuildRequires: qt5-qttools
 BuildRequires: qt5-qttools-linguist
 Requires:      jolla-settings-accounts-extensions-onlinesync
 Requires:      jolla-vault
+Requires:      qt5-qtdocgallery
 Requires(post): %{_libexecdir}/manage-groups
 Requires(postun): %{_libexecdir}/manage-groups
 
 %description
 %{summary}.
+
+%package ts-devel
+Summary:  Translation source for Nextcloud account settings
+Requires: %{name} = %{version}-%{release}
+
+%description ts-devel
+Translation source for Nextcloud account settings.
 
 %package -n buteo-sync-plugin-nextcloud-posts
 Summary:   Provides synchronisation of posts blobs with Nextcloud
@@ -169,11 +177,16 @@ fi
 %{_datadir}/accounts/ui/nextcloud.qml
 %{_datadir}/accounts/ui/nextcloud-settings.qml
 %{_datadir}/accounts/ui/nextcloud-update.qml
+%{_datadir}/translations/settings-accounts-nextcloud_eng_en.qm
+%{_libdir}/qt5/qml/com/jolla/settings/accounts/nextcloud
 %{_datadir}/themes/sailfish-default/silica/*/icons/graphic-service-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/graphic-m-service-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/graphic-s-service-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/icon-l-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/icon-m-file-folder-nextcloud.png
+
+%files ts-devel
+%{_datadir}/translations/source/settings-accounts-nextcloud.ts
 
 %files -n buteo-sync-plugin-nextcloud-posts
 %{_libdir}/buteo-plugins-qt5/oopp/libnextcloud-posts-client.so

@@ -68,6 +68,8 @@ private:
     void cleanUp() override;
 
     void loadSettings();
+    void existingFilesUploaded();
+    bool connectionAllowed() const;
     void loadPreviousResults();
     void queryFiles(const QString &type);
     void handleQueryFinished();
@@ -91,7 +93,12 @@ private:
     QDateTime m_syncTime;
     QDateTime m_since;
 
+    // Account settings
     QString m_remoteRootPath;
+    bool m_uploadVideos = true;
+    bool m_uploadExisting = false; // all files, not just those since the last sync
+    bool m_uploadByMonth = false;
+
     QSet<QString> m_createdDirs;
     QHash<QString, QDateTime> m_previousUploads; // local path -> time of the sync
     QMap<QString, QString> m_failedFiles; // local path -> time of the last attempt and error message

@@ -8,8 +8,13 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Sailfish.Accounts 1.0
 import com.jolla.settings.accounts 1.0
+import com.jolla.settings.accounts.nextcloud 1.0
 
 OnlineSyncAccountSettingsAgent {
+    id: root
+
+    Component.onCompleted: cameraUploadSettings.attachTo(initialPage)
+
     services: [
         accountManager.service("nextcloud-backup"),
         accountManager.service("nextcloud-cameraupload"),
@@ -27,4 +32,8 @@ OnlineSyncAccountSettingsAgent {
         accountManager.service("nextcloud-images"),
         accountManager.service("nextcloud-posts"),
     ]
+
+    CameraUploadSettings {
+        id: cameraUploadSettings
+    }
 }

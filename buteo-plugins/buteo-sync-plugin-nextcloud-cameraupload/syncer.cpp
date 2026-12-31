@@ -13,6 +13,7 @@
 #include <QFileInfo>
 #include <QGalleryMetaDataFilter>
 #include <QGalleryResource>
+#include <QNetworkConfigurationManager>
 #include <QNetworkReply>
 #include <QUrl>
 
@@ -31,6 +32,8 @@
 namespace {
 
 const QString ImagesServiceName = QStringLiteral("nextcloud-images");
+const QString ServiceName = QStringLiteral("nextcloud-cameraupload");
+const QString UploadExistingKey = QStringLiteral("upload_existing");
 const QString DefaultSubDirectory = QStringLiteral("SailfishOS/Camera");
 
 // A file modified more recently than this may still be written (e.g. a video being recorded).
@@ -56,11 +59,16 @@ int httpStatusCode(QNetworkReply *reply)
     return reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
 }
 
+bool isVideo(const QString &path)
+{
+    return path.contains(QStringLiteral("/Videos/Camera/"));
+}
+
 bool isCameraFile(const QString &path)
 {
     // Jolla Camera saves to these folders, in the home directory or on a memory card.
     return path.contains(QStringLiteral("/Pictures/Camera/"))
-            || path.contains(QStringLiteral("/Videos/Camera/"));
+            || isVideo(path);
 }
 
 // A path setting may hold a full URL (as written by the account creation UI) or just a path.
@@ -97,6 +105,7 @@ Syncer::~Syncer()
 void Syncer::loadSettings()
 {
     QString imagesPath;
+    QString uploadPath;
     Accounts::Manager manager;
     if (Accounts::Account *account = manager.account(m_accountId)) {
         const Accounts::ServiceList services = account->services();
@@ -104,6 +113,11 @@ void Syncer::loadSettings()
             account->selectService(service);
             if (service.name() == ImagesServiceName) {
                 imagesPath = pathFromSetting(account->value(QStringLiteral("images_path")).toString());
+            } else if (service.name() == ServiceName) {
+                uploadPath = pathFromSetting(account->value(QStringLiteral("upload_path")).toString());
+                m_uploadVideos = account->value(QStringLiteral("upload_videos"), true).toBool();
+                m_uploadByMonth = account->value(QStringLiteral("upload_by_month"), false).toBool();
+                m_uploadExisting = account->value(UploadExistingKey, false).toBool();
             }
         }
         account->selectService(Accounts::Service());
@@ -112,8 +126,36 @@ void Syncer::loadSettings()
     if (imagesPath.isEmpty()) {
         imagesPath = QDir(webDavPath()).filePath(QStringLiteral("Photos"));
     }
-    // Below the images folder the files also show up in Gallery.
-    m_remoteRootPath = QDir(imagesPath).filePath(DefaultSubDirectory);
+    if (uploadPath.isEmpty()) {
+        // Below the images folder the files also show up in Gallery.
+        m_remoteRootPath = QDir(imagesPath).filePath(DefaultSubDirectory);
+    } else if (uploadPath.startsWith(QDir::cleanPath(webDavPath()) + '/')) {
+        m_remoteRootPath = uploadPath;
+    } else {
+        // Just a folder, e.g. InstantUpload or /InstantUpload.
+        m_remoteRootPath = QDir::cleanPath(webDavPath() + '/' + uploadPath);
+    }
+}
+
+// Turns the setting off, so that the next sync only looks for new files again.
+void Syncer::existingFilesUploaded()
+{
+    Accounts::Manager manager;
+    if (Accounts::Account *account = manager.account(m_accountId)) {
+        account->selectService(manager.service(ServiceName));
+        account->setValue(UploadExistingKey, false);
+        account->selectService(Accounts::Service());
+        account->syncAndBlock();
+    }
+}
+
+// Buteo checks the connection types set in the profile only for scheduled syncs.
+bool Syncer::connectionAllowed() const
+{
+    const QList<Sync::InternetConnectionType> allowedTypes = m_syncProfile->internetConnectionTypes();
+    const int type = QNetworkConfigurationManager().defaultConfiguration().bearerType();
+    return allowedTypes.isEmpty() || type == Sync::INTERNET_CONNECTION_UNKNOWN
+            || allowedTypes.contains(static_cast<Sync::InternetConnectionType>(type));
 }
 
 void Syncer::loadPreviousResults()
@@ -177,13 +219,16 @@ void Syncer::beginSync()
     loadPreviousResults();
 
     const QDateTime lastSync = m_syncProfile->lastSuccessfulSyncTime();
-    if (!lastSync.isValid()) {
+    if (m_uploadExisting) {
+        m_since = QDateTime::fromMSecsSinceEpoch(0, Qt::UTC);
+    } else if (lastSync.isValid()) {
+        m_since = lastSync.toUTC().addSecs(-IndexingDelaySeconds);
+    } else {
         // Only files taken from now on are uploaded.
         qCDebug(lcNextcloud) << "Camera upload: first sync, nothing to upload yet";
         finishWithSuccess();
         return;
     }
-    m_since = lastSync.toUTC().addSecs(-IndexingDelaySeconds);
 
     queryFiles(QDocumentGallery::Image.name());
 }
@@ -217,10 +262,12 @@ void Syncer::handleQueryFinished()
         } else if (m_failedFiles.contains(file.path) || file.modified <= m_previousUploads.value(file.path)) {
             continue;
         }
+        // Many of them may have been uploaded by a sync that was interrupted.
+        file.checkRemote = m_uploadExisting;
         m_pending.append(file);
     }
 
-    if (m_query.rootType() == QDocumentGallery::Image.name()) {
+    if (m_uploadVideos && m_query.rootType() == QDocumentGallery::Image.name()) {
         queryFiles(QDocumentGallery::Video.name());
         return;
     }
@@ -242,7 +289,8 @@ void Syncer::addFailedFiles()
         const QFileInfo info(path);
         if (!info.exists()) {
             m_failedFiles.remove(path);
-        } else if (QDateTime::fromString(m_failedFiles.value(path).section(' ', 0, 0), Qt::ISODate)
+        } else if ((m_uploadVideos || !isVideo(path))
+                   && QDateTime::fromString(m_failedFiles.value(path).section(' ', 0, 0), Qt::ISODate)
                        .secsTo(m_syncTime) >= FailedFileRetrySeconds) {
             LocalFile file;
             file.path = path;
@@ -258,7 +306,16 @@ void Syncer::processNextFile()
     if (m_pending.isEmpty()) {
         qCDebug(lcNextcloud) << "Camera upload: uploaded" << m_uploadedCount << "files,"
                              << m_failedFiles.count() << "files refused by the server";
+        if (m_uploadExisting) {
+            existingFilesUploaded();
+        }
         finishWithSuccess();
+        return;
+    }
+
+    // Checked for each file, as the connection may change during the sync.
+    if (!connectionAllowed()) {
+        finishWithError(QStringLiteral("Camera upload is not allowed over this connection"));
         return;
     }
 
@@ -274,6 +331,9 @@ void Syncer::processNextFile()
     }
 
     m_currentRemoteDir = m_remoteRootPath;
+    if (m_uploadByMonth) {
+        m_currentRemoteDir += m_current.modified.toLocalTime().toString(QStringLiteral("/yyyy/MM"));
+    }
     if (m_createdDirs.contains(m_currentRemoteDir)) {
         processCurrentFile();
     } else {
@@ -399,6 +459,11 @@ void Syncer::currentFileFinished()
 
 void Syncer::currentFileFailed(const QString &errorMessage, int httpCode)
 {
+    if (!connectionAllowed()) {
+        // The connection has changed, so it is not the fault of this file.
+        finishWithError(errorMessage);
+        return;
+    }
     if (httpCode == HTTP_UNAUTHORIZED_ACCESS
             || httpCode == HTTP_LOCKED
             || httpCode == HTTP_TOO_MANY_REQUESTS
