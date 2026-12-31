@@ -181,6 +181,27 @@ QNetworkReply *NetworkRequestGenerator::dirListing(const QString &remoteDirPath)
     return sendRequest(request, "PROPFIND", requestData);
 }
 
+QNetworkReply *NetworkRequestGenerator::fileInfo(const QString &remoteFilePath)
+{
+    if (Q_UNLIKELY(remoteFilePath.isEmpty())) {
+        qWarning() << "remotePath path empty, aborting";
+        return nullptr;
+    }
+
+    QByteArray requestData = "<d:propfind xmlns:d=\"DAV:\">" \
+        "<d:prop xmlns:oc=\"http://owncloud.org/ns\">" \
+             "<d:getlastmodified />" \
+             "<d:resourcetype />" \
+             "<oc:size />" \
+             "<oc:checksums />" \
+            "</d:prop>" \
+        "</d:propfind>";
+
+    QNetworkRequest request = networkRequest(remoteFilePath, XmlContentType, requestData);
+    request.setRawHeader("Depth", "0");
+    return sendRequest(request, "PROPFIND", requestData);
+}
+
 QNetworkReply *NetworkRequestGenerator::dirCreation(const QString &remoteDirPath)
 {
     if (Q_UNLIKELY(remoteDirPath.isEmpty())) {
@@ -211,7 +232,8 @@ QNetworkReply *NetworkRequestGenerator::upload(const QString &dataContentType, c
 }
 
 QNetworkReply *NetworkRequestGenerator::uploadFile(const QString &dataContentType, QIODevice *device, qint64 size,
-                                                   const QString &remoteFilePath, const QDateTime &lastModified)
+                                                   const QString &remoteFilePath, const QDateTime &lastModified,
+                                                   const QByteArray &checksum)
 {
     if (Q_UNLIKELY(remoteFilePath.isEmpty())) {
         qWarning() << "remotePath path empty, aborting";
@@ -227,6 +249,12 @@ QNetworkReply *NetworkRequestGenerator::uploadFile(const QString &dataContentTyp
     // held in memory as a whole. The caller keeps the device alive until the reply has finished.
     QNetworkRequest request = networkRequest(remoteFilePath, dataContentType);
     request.setHeader(QNetworkRequest::ContentLengthHeader, size);
+    // Never overwrite an existing file.
+    request.setRawHeader("If-None-Match", "*");
+    if (!checksum.isEmpty()) {
+        // Kept by Nextcloud/ownCloud and returned by fileInfo().
+        request.setRawHeader("OC-Checksum", checksum);
+    }
     if (lastModified.isValid()) {
         // Nextcloud/ownCloud keep the file's modification time from this header.
         request.setRawHeader("X-OC-MTime", QByteArray::number(lastModified.toMSecsSinceEpoch() / 1000));
