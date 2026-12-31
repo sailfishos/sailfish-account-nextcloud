@@ -47,6 +47,10 @@ protected Q_SLOTS:
 protected:
     virtual void beginSync() = 0;
     virtual void cleanUp() {}
+    // Creates the remote directory including any missing parent directories, then calls
+    // remoteDirectoryCreated(). It is not an error if the directory exists already.
+    void createRemoteDirectory(const QString &remoteDirPath);
+    virtual void remoteDirectoryCreated(const QString &remoteDirPath, bool success, int httpCode);
     void finishWithHttpError(const QString &errorMessage, int httpCode);
     void finishWithError(const QString &errorMessage);
     void finishWithSuccess();
@@ -67,6 +71,9 @@ protected:
     QString m_password;
     QString m_accessToken;
     bool m_ignoreSslErrors = false;
+
+private:
+    void createRemoteDirectory(const QString &remoteDirPath, int depth);
 };
 
 #endif // NEXTCLOUD_WEBDAVSYNCER_P_H

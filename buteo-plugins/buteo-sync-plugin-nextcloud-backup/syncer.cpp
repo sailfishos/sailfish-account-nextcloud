@@ -169,43 +169,16 @@ void Syncer::cloudRestoreError(int accountId, const QString &error, const QStrin
     qCDebug(lcNextcloud) << "Cloud backup restore error was:" << error << errorString;
 }
 
-bool Syncer::performDirCreationRequest(const QStringList &remotePathParts, int remotePathPartsIndex)
+void Syncer::remoteDirectoryCreated(const QString &, bool success, int httpCode)
 {
-    const QString remoteDirPath = remotePathParts.mid(0, remotePathPartsIndex + 1).join('/');
-    QNetworkReply *reply = m_requestGenerator->dirCreation(remoteDirPath);
-    if (reply) {
-        reply->setProperty("remotePathParts", remotePathParts);
-        reply->setProperty("remotePathPartsIndex", remotePathPartsIndex);
-        connect(reply, &QNetworkReply::finished,
-                this, &Syncer::handleDirCreationReply);
-        return true;
+    if (!success) {
+        WebDavSyncer::finishWithHttpError("Dir creation request failed", httpCode);
+        return;
     }
 
-    return false;
-}
-
-void Syncer::handleDirCreationReply()
-{
-    QNetworkReply *reply = qobject_cast<QNetworkReply*>(sender());
-    reply->deleteLater();
-    const int httpCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-    const QStringList remotePathParts = reply->property("remotePathParts").toStringList();
-    int remotePathPartsIndex = reply->property("remotePathPartsIndex").toInt();
-
-    if ((remotePathPartsIndex + 1) >= remotePathParts.length()) {
-        // This was the last sub-directory creation request.
-        if (reply->error() == QNetworkReply::NoError) {
-            // Full directory path has been created. The backup file can now be uploaded.
-            performUploadRequest(m_localFileInfo.fileName());
-        } else {
-            WebDavSyncer::finishWithError("Dir creation request returned HTTP status: " + httpCode);
-        }
-    } else {
-        // Continue creating the rest of the remote directories in the remote path. Do this even
-        // if the request failed, because it will fail with e.g. HTTP error 405 if the directory
-        // already exists, or 401/403 if the directory exists and is above the level at which
-        // the user has permissions to create directories.
-        performDirCreationRequest(remotePathParts, remotePathPartsIndex + 1);
+    // Full directory path has been created. The backup file can now be uploaded.
+    if (!performUploadRequest(m_localFileInfo.fileName())) {
+        WebDavSyncer::finishWithError("Upload request failed");
     }
 }
 
@@ -233,16 +206,7 @@ void Syncer::handleDirListingReply()
     bool dirNotFound = (httpCode == 404);
     if (m_operation == Backup && dirNotFound) {
         // Remote backup directory doesn't exist, so create it.
-        QStringList pathParts = remoteDirPath.split('/');
-        for (QStringList::iterator it = pathParts.begin(); it != pathParts.end();) {
-            const QString part = (*it).remove('/');
-            if (part.isEmpty()) {
-                it = pathParts.erase(it);
-            } else {
-                ++it;
-            }
-        }
-        performDirCreationRequest(pathParts, 0);
+        createRemoteDirectory(remoteDirPath);
         return;
     }
 
