@@ -47,8 +47,7 @@ private Q_SLOTS:
 private:
     void beginSync() override;
 
-    bool performDirCreationRequest(const QStringList &remotePathParts, int remotePathPartsIndex);
-    void handleDirCreationReply();
+    void remoteDirectoryCreated(const QString &remoteDirPath, bool success, int httpCode) override;
 
     bool performDirListingRequest(const QString &remoteDirPath);
     void handleDirListingReply();

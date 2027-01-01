@@ -13,6 +13,9 @@
 #include <QNetworkReply>
 #include <QNetworkAccessManager>
 #include <QUrlQuery>
+#include <QDateTime>
+
+class QIODevice;
 
 class NetworkRequestGenerator
 {
@@ -30,8 +33,13 @@ public:
     QNetworkReply *deleteAllNotifications();
 
     QNetworkReply *dirListing(const QString &remoteDirPath);
+    QNetworkReply *fileInfo(const QString &remoteFilePath);
     QNetworkReply *dirCreation(const QString &remoteDirPath);
     QNetworkReply *upload(const QString &dataContentType, const QByteArray &data, const QString &remoteDirPath);
+    // Uploads a new file; fails with HTTP error 412 if the remote file exists already.
+    QNetworkReply *uploadFile(const QString &dataContentType, QIODevice *device, qint64 size,
+                              const QString &remoteFilePath, const QDateTime &lastModified = QDateTime(),
+                              const QByteArray &checksum = QByteArray());
     QNetworkReply *download(const QString &remoteFilePath);
 
     static bool debugEnabled;

@@ -1,0 +1,7 @@
+# SPDX-FileCopyrightText: 2026 huggymann
+#
+# SPDX-License-Identifier: BSD-3-Clause
+
+module com.jolla.settings.accounts.nextcloud
+plugin nextcloudaccountsettingsplugin
+CameraUploadSettings 1.0 CameraUploadSettings.qml

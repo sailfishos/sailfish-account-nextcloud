@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2019 - 2023 Jolla Ltd.
+SPDX-FileCopyrightText: 2025 Jolla Mobile Ltd
+SPDX-FileCopyrightText: 2026 huggymann
+
+SPDX-License-Identifier: BSD-3-Clause
+-->
+
+<profile name="nextcloud.CameraUpload" type="sync" >
+    <key name="destinationtype" value="online"/>
+    <key name="enabled" value="false"/>
+    <key name="hidden" value="true"/>
+    <key name="use_accounts" value="true"/>
+    <!-- Scheduled uploads only over Ethernet (1) and WLAN (2), never over mobile data. -->
+    <key name="internet_connection_types" value="1,2"/>
+
+    <profile type="client" name="nextcloud-cameraupload">
+        <key value="one-way" name="Sync Direction"/>
+        <key value="webdav" name="Sync Protocol"/>
+        <key value="HTTP" name="Sync Transport"/>
+        <key value="prefer local" name="conflictpolicy" />
+    </profile>
+
+    <schedule enabled="false" interval="" days="1,2,3,4,5,6,7" syncconfiguredtime="" time="05:00:00" />
+</profile>

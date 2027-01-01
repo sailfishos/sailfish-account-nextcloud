@@ -9,10 +9,14 @@
 #include "networkrequestgenerator_p.h"
 #include "logging.h"
 
+#include <QDir>
+#include <QNetworkReply>
+
 // buteo
 #include <SyncProfile.h>
 
 static const int HTTP_UNAUTHORIZED_ACCESS = 401;
+static const int HTTP_METHOD_NOT_ALLOWED = 405;
 
 WebDavSyncer::WebDavSyncer(QObject *parent, Buteo::SyncProfile *syncProfile, const QString &serviceName)
     : QObject(parent)
@@ -80,6 +84,55 @@ void WebDavSyncer::sync(int, const QString &, const AccountAuthenticatorCredenti
                        : new NetworkRequestGenerator(&m_qnam, m_serverUrl, m_accessToken);
 
     beginSync();
+}
+
+void WebDavSyncer::createRemoteDirectory(const QString &remoteDirPath)
+{
+    // The user's WebDAV root always exists, so start below it if possible.
+    const QString rootPath = QDir::cleanPath(webDavPath()) + '/';
+    const int existingDepth = QDir::cleanPath(remoteDirPath).startsWith(rootPath)
+            ? rootPath.split('/', QString::SkipEmptyParts).count()
+            : 0;
+    createRemoteDirectory(remoteDirPath, existingDepth + 1);
+}
+
+void WebDavSyncer::createRemoteDirectory(const QString &remoteDirPath, int depth)
+{
+    const QStringList pathParts = remoteDirPath.split('/', QString::SkipEmptyParts);
+    if (depth > pathParts.count()) {
+        remoteDirectoryCreated(remoteDirPath, true, 0);
+        return;
+    }
+
+    QNetworkReply *reply = m_requestGenerator->dirCreation('/' + QStringList(pathParts.mid(0, depth)).join('/'));
+    if (!reply) {
+        remoteDirectoryCreated(remoteDirPath, false, 0);
+        return;
+    }
+
+    const bool lastPart = depth == pathParts.count();
+    connect(reply, &QNetworkReply::finished, this, [this, reply, remoteDirPath, depth, lastPart] {
+        reply->deleteLater();
+        if (m_syncAborted) {
+            return;
+        }
+        if (!lastPart) {
+            // Continue creating the rest of the remote directories in the remote path. Do this even
+            // if the request failed, because it will fail with e.g. HTTP error 405 if the directory
+            // already exists, or 401/403 if the directory exists and is above the level at which
+            // the user has permissions to create directories.
+            createRemoteDirectory(remoteDirPath, depth + 1);
+            return;
+        }
+        const int httpCode = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        remoteDirectoryCreated(remoteDirPath,
+                               reply->error() == QNetworkReply::NoError || httpCode == HTTP_METHOD_NOT_ALLOWED,
+                               httpCode);
+    });
+}
+
+void WebDavSyncer::remoteDirectoryCreated(const QString &, bool, int)
+{
 }
 
 void WebDavSyncer::finishWithHttpError(const QString &errorMessage, int httpCode)

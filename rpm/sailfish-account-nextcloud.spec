@@ -17,6 +17,7 @@ BuildRequires: pkgconfig(Qt5Sql)
 BuildRequires: pkgconfig(Qt5Network)
 BuildRequires: pkgconfig(Qt5Gui)
 BuildRequires: pkgconfig(Qt5Qml)
+BuildRequires: pkgconfig(Qt5DocGallery)
 BuildRequires: pkgconfig(mlite5)
 BuildRequires: pkgconfig(buteosyncfw5) >= 0.10.0
 BuildRequires: pkgconfig(accounts-qt5)
@@ -27,11 +28,19 @@ BuildRequires: qt5-qttools
 BuildRequires: qt5-qttools-linguist
 Requires:      jolla-settings-accounts-extensions-onlinesync
 Requires:      jolla-vault
+Requires:      qt5-qtdocgallery
 Requires(post): %{_libexecdir}/manage-groups
 Requires(postun): %{_libexecdir}/manage-groups
 
 %description
 %{summary}.
+
+%package ts-devel
+Summary:  Translation source for Nextcloud account settings
+Requires: %{name} = %{version}-%{release}
+
+%description ts-devel
+Translation source for Nextcloud account settings.
 
 %package -n buteo-sync-plugin-nextcloud-posts
 Summary:   Provides synchronisation of posts blobs with Nextcloud
@@ -77,6 +86,16 @@ Requires(post): systemd
 %description -n buteo-sync-plugin-nextcloud-images
 Provides synchronisation of gallery images with Nextcloud.
 
+%package -n buteo-sync-plugin-nextcloud-cameraupload
+Summary:   Provides automatic upload of camera photos and videos to Nextcloud
+Requires: %{name} = %{version}-%{release}
+Requires: buteo-syncfw-qt5-msyncd
+Requires: systemd
+Requires(post): systemd
+
+%description -n buteo-sync-plugin-nextcloud-cameraupload
+Provides automatic upload of camera photos and videos to Nextcloud.
+
 %package -n jolla-gallery-extension-nextcloud
 Summary:   Provides integration of Nextcloud images into Gallery application
 Requires: sailfish-components-gallery-qt5 >= 1.1.9
@@ -110,6 +129,7 @@ Requires: jolla-gallery-extension-nextcloud
 Requires: eventsview-extensions-nextcloud
 Requires: buteo-sync-plugin-nextcloud-images
 Requires: buteo-sync-plugin-nextcloud-backup
+Requires: buteo-sync-plugin-nextcloud-cameraupload
 Requires: buteo-sync-plugin-nextcloud-posts
 
 %description features-all
@@ -148,6 +168,7 @@ fi
 %exclude %{_libdir}/libnextcloudbuteocommon.so
 %{_datadir}/accounts/providers/nextcloud.provider
 %{_datadir}/accounts/services/nextcloud-backup.service
+%{_datadir}/accounts/services/nextcloud-cameraupload.service
 %{_datadir}/accounts/services/nextcloud-caldav.service
 %{_datadir}/accounts/services/nextcloud-carddav.service
 %{_datadir}/accounts/services/nextcloud-images.service
@@ -156,11 +177,16 @@ fi
 %{_datadir}/accounts/ui/nextcloud.qml
 %{_datadir}/accounts/ui/nextcloud-settings.qml
 %{_datadir}/accounts/ui/nextcloud-update.qml
+%{_datadir}/translations/settings-accounts-nextcloud_eng_en.qm
+%{_libdir}/qt5/qml/com/jolla/settings/accounts/nextcloud
 %{_datadir}/themes/sailfish-default/silica/*/icons/graphic-service-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/graphic-m-service-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/graphic-s-service-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/icon-l-nextcloud.png
 %{_datadir}/themes/sailfish-default/silica/*/icons/icon-m-file-folder-nextcloud.png
+
+%files ts-devel
+%{_datadir}/translations/source/settings-accounts-nextcloud.ts
 
 %files -n buteo-sync-plugin-nextcloud-posts
 %{_libdir}/buteo-plugins-qt5/oopp/libnextcloud-posts-client.so
@@ -190,6 +216,11 @@ fi
 %{_libdir}/buteo-plugins-qt5/oopp/libnextcloud-images-client.so
 %config %{_sysconfdir}/buteo/profiles/client/nextcloud-images.xml
 %config %{_sysconfdir}/buteo/profiles/sync/nextcloud.Images.xml
+
+%files -n buteo-sync-plugin-nextcloud-cameraupload
+%{_libdir}/buteo-plugins-qt5/oopp/libnextcloud-cameraupload-client.so
+%config %{_sysconfdir}/buteo/profiles/client/nextcloud-cameraupload.xml
+%config %{_sysconfdir}/buteo/profiles/sync/nextcloud.CameraUpload.xml
 
 %files -n jolla-gallery-extension-nextcloud
 %{_datadir}/translations/gallery-extension-nextcloud_eng_en.qm

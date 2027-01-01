@@ -34,7 +34,8 @@ public:
         QString ownerId;
         QString fileId;
         QString etag;
-        int size = 0;
+        QString checksums; // space separated, e.g. "SHA1:... MD5:..."
+        qint64 size = 0;
         bool isCollection = false;
     };
 

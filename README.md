@@ -7,6 +7,7 @@ The Nextcloud account consists of a variety of components
 - EventsView extension plugin to display Nextcloud notifications
 - Buteo sync plugins specific to Nextcloud
   - gallery image downsync
+  - camera photo/video upsync
   - backups upsync + downsync
   - event feed posts/notifications downsync
 - Transfer engine sharing plugin
